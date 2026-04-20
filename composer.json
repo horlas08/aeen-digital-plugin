@@ -1,0 +1,38 @@
+{
+    "name": "aeendigital/laravel-digital-services",
+    "description": "Enterprise-grade Laravel SDK for integrating multiple digital service providers.",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "AeenDigital\\DigitalServices\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AeenDigital\\DigitalServices\\Tests\\": "tests/"
+        }
+    },
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^11.0|^13.0",
+        "guzzlehttp/guzzle": "^7.8"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0",
+        "phpunit/phpunit": "^11.0",
+        "phpstan/phpstan": "^1.11"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AeenDigital\\DigitalServices\\DigitalServiceProvider"
+            ],
+            "aliases": {
+                "DigitalService": "AeenDigital\\DigitalServices\\Facades\\DigitalService"
+            }
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
