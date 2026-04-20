@@ -2,11 +2,11 @@
 
 namespace AeenDigital\DigitalServices\Managers;
 
-use AeenDigital\DigitalServices\Drivers\ReloadlyDriver;
+use AeenDigital\DigitalServices\Drivers\Reloadly\ReloadlyDriver;
 use AeenDigital\DigitalServices\Drivers\LikeCardDriver;
-use AeenDigital\DigitalServices\Drivers\EsimAccessDriver;
-use AeenDigital\DigitalServices\Drivers\YouGotaGiftDriver;
-use AeenDigital\DigitalServices\Drivers\WupexDriver;
+use AeenDigital\DigitalServices\Drivers\EsimAccess\EsimAccessDriver;
+use AeenDigital\DigitalServices\Drivers\YouGotaGift\YouGotaGiftDriver;
+use AeenDigital\DigitalServices\Drivers\Wupex\WupexDriver;
 use Illuminate\Support\Manager;
 use InvalidArgumentException;
 

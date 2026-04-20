@@ -1,25 +1,75 @@
-# YouGotaGift Full API Features
+# YOUGotaGift (YGGG) Full API Documentation
 
-YouGotaGift supplies enterprise digital gift cards across the MENA region.
+YOUGotaGift (YGGG) is a leading provider for regional eGift cards in the MENA region and beyond. The API v2.4 offers advanced branding, personalization, and multi-channel delivery.
 
-## Authentication
-Base URL: `https://business.yougotagift.com/api/v2/`
-All request headers MUST contain an HMAC-SHA256 signature generated utilizing the `API_KEY` and `API_SECRET`.
+**Base URLs:**
+- **Production**: `https://api.yougotagift.com/v2/`
+- **Sandbox**: `https://sandbox.yougotagift.com/v2/`
 
-## Endpoints
+**Authentication (HMAC-SHA256):**
+Each request must include the following headers:
+- `API-Key`: Your unique integration key.
+- `Timestamp`: Current Unix timestamp.
+- `X-Signature`: HMAC-SHA256 hash of the payload and timestamp.
 
-### 1. Brands & Catalog
-* **List Brands**
-  * `GET /brands/` (Lists available gift card brands)
-  * Return data includes acceptable denominations, currency, validity length, and eGift template codes.
+---
 
-### 2. Orders (Purchases)
-* **Create Order**
-  * `POST /orders/` (Payload requires `brand_code`, `amount`, `quantity`, `external_id`, `recipient_name`, and `recipient_email`)
-* **Get Order Details**
-  * `GET /orders/{external_id}/` (Retrieves full delivery status, code/link to the eGift)
-* **Cancel/Refund Request** (If available and configured for your merchant account)
+## 1. Catalog & Discovery
 
-### 3. Account Activity
-* **Account Balance & Info**
-  * `GET /account/` (Returns `working_balance` and `overdraft_limit`)
+### **List All Brands**
+`GET /brands/`
+Returns the full catalog of brands, products, and available denominations.
+
+### **List Categories**
+`GET /categories/`
+Retrieves a list of industry categories (e.g., Retail, Entertainment).
+
+### **List Supported Countries**
+`GET /countries/`
+
+### **Check Exchange Rates**
+`GET /currencies/`
+
+---
+
+## 2. Order Management
+
+### **Create eGift Order**
+`POST /orders/`
+
+Supports sophisticated delivery and personalization.
+
+**Key Payload Fields:**
+- `product_id`: Unique SKU.
+- `quantity`: Number of cards.
+- `recipient_details`: Object containing `email`, `mobile`, or `self` (direct).
+- `personalization`: Object for `sender_name`, `message`, and `template_id`.
+- `transaction_id`: Your unique reference for idempotency.
+
+### **Retrieve Order Status & Codes**
+`GET /orders/{order_id}/`
+
+Returns the real-time status of an order and the voucher details (Link, Code, PIN).
+
+### **Order List (History)**
+`GET /orders/`
+Supports date range filtering and status searches.
+
+---
+
+## 3. Account & Balance
+
+### **Check Account Info**
+`GET /account/`
+Returns current balance, credit limit, and account status.
+
+### **Balance Top-up (Programmatic)**
+`POST /topup/`
+Allows programmatic account funding.
+
+---
+
+## Technical Features
+- **Personalized Messaging**: Use `personalization` to add custom text to digital cards.
+- **Delivery Selection**: You can choose between YOUGotaGift sending the card via SMS/Email or the SDK retrieving the link for custom delivery.
+- **Multi-Currency Support**: Prices are handled in the local currency of the brand, with overall accounting in the merchant's base currency.

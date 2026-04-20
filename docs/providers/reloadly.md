@@ -1,62 +1,100 @@
-# Reloadly Full API Features
+# Reloadly Full API Features (Exhaustive List)
 
-Reloadly provides API access to Airtime, Gift Cards, and Utility payments. This document outlines every major endpoint we will support in the SDK.
+This document provides a comprehensive list of all supported endpoints for the Reloadly Airtime, Gift Cards, and Utility Payments APIs, cross-referenced with the official documentation.
 
 ## Authentication
-- `POST /oauth/token` (Base URL: `auth.reloadly.com`)
+- **Base URL**: `https://auth.reloadly.com`
+- `POST /oauth/token` (Create Access Token: client_credentials grant)
+
+---
 
 ## 1. Airtime API
-Base URL: `https://topups.reloadly.com`
+**Production URL**: `https://topups.reloadly.com`  
+**Sandbox URL**: `https://topups-sandbox.reloadly.com`
 
-### Endpoints
-* **Countries**
-  * `GET /countries` (List all supported countries)
-  * `GET /countries/{iso}` (Get country by ISO code)
-* **Operators**
-  * `GET /operators` (List all operators, filter by `page`, `size`, `includeBundles`)
-  * `GET /operators/{operatorId}` (Get operator details)
-  * `GET /operators/auto-detect/phone/{phone}/countries/{countryCode}` (Auto-detect operator by phone)
-* **Promotions**
-  * `GET /promotions` (List all promotions)
-  * `GET /promotions/{promotionId}` (Get promotion by ID)
-* **Top-ups (Purchase)**
-  * `POST /topups` (Create Top-up: requires `operatorId`, `amount`, `recipientPhone.number`, `recipientPhone.countryCode`)
-* **Reports / Transactions**
-  * `GET /topups/reports/transactions` (List transaction history)
-  * `GET /topups/reports/transactions/{transactionId}` (Get specific transaction)
-* **Account Balance**
-  * `GET /accounts/balance` (Get Airtime account balance)
+### General / Account
+- `GET /accounts/balance` (View Account Balance)
+
+### Locations / Countries
+- `GET /countries` (List all supported countries)
+- `GET /countries/{countryCode}` (Get specific country details)
+
+### Operators
+- `GET /operators` (List all mobile operators)
+- `GET /operators/{operatorId}` (Get operator details by ID)
+- `GET /operators/auto-detect/phone/{phone}/countries/{code}` (Identify operator from phone number)
+- `GET /operators/countries/{countryCode}` (List operators in a specific country)
+- `POST /operators/fx-rate` (Fetch current FX rate for an operator)
+- `GET /operators/commissions` (List all operator commissions)
+- `GET /operators/{operatorId}/commissions` (Get commission details for specific operator)
+
+### Promotions
+- `GET /promotions` (List all active promotions)
+- `GET /promotions/{promotionId}` (Get promotion details by ID)
+- `GET /promotions/countries/{countryCode}` (List promotions in a specific country)
+- `GET /promotions/operators/{operatorId}` (List promotions for a specific operator)
+
+### Top-ups (Purchase)
+- `POST /topups` (Execute Synchronous Top-up)
+- `POST /topups-async` (Execute Asynchronous Top-up)
+- `GET /topups/{transactionId}/status` (Get Top-up status by transaction ID)
+
+### Reports / History
+- `GET /topups/reports/transactions` (List transaction history)
+- `GET /topups/reports/transactions/{id}` (Get details of a specific transaction)
+
+### MNP (Mobile Number Portability)
+- `GET /mnp-lookup/operators` (Identify operator of a ported mobile number)
+- `POST /mnp-lookup/operators` (Identify operator via POST request)
+
+---
 
 ## 2. Gift Cards API
-Base URL: `https://giftcards.reloadly.com`
+**Production URL**: `https://giftcards.reloadly.com`  
+**Sandbox URL**: `https://giftcards-sandbox.reloadly.com`
 
-### Endpoints
-* **Products (Brands & Items)**
-  * `GET /products` (List gift cards, filters: `countryCode`, `productName`)
-  * `GET /products/{productId}` (Get product details & denominations)
-* **Orders (Purchase)**
-  * `POST /orders` (Order a gift card: requires `productId`, `quantity`, `unitPrice`, `recipientEmail`)
-* **Reports & Status**
-  * `GET /reports/transactions` (List gift card transactions)
-  * `GET /reports/transactions/{transactionId}` (Get gift card transaction details)
-* **Discounts**
-  * `GET /discounts` (List applicable discounts per product)
-* **Account Balance**
-  * `GET /accounts/balance` (Get Gift Cards account balance)
+### General / Account
+- `GET /accounts/balance` (View Account Balance)
+
+### Catalog
+- `GET /categories` (List all gift card categories)
+- `GET /countries` (List all countries supported for gift cards)
+- `GET /products` (List all available gift card products)
+- `GET /products/{productId}` (Get product details & denominations)
+- `GET /products/countries/{countryCode}` (List gift cards available in a country)
+
+### Discounts
+- `GET /discounts` (List products with available discounts)
+- `GET /discounts/products/{productId}` (Get discount details for a specific card)
+
+### Redemption
+- `GET /redeem/instructions` (List all instructions for card redemption)
+- `GET /redeem/instructions/products/{id}` (How to redeem a specific gift card)
+
+### Orders (Purchase)
+- `POST /orders` (Order/Purchase a gift card)
+
+### Reports / History
+- `GET /reports/transactions` (List history of gift card purchases)
+- `GET /reports/transactions/{id}` (Get transaction details by ID)
+
+---
 
 ## 3. Utility Payments API
-Base URL: `https://utilities.reloadly.com`
+**Production URL**: `https://utilities.reloadly.com`  
+**Sandbox URL**: `https://utilities-sandbox.reloadly.com`
 
-### Endpoints
-* **Billers**
-  * `GET /billers` (List all billers, filters: `type`, `country`)
-  * `GET /billers/{billerId}` (Get biller details, exact requirements)
-* **Account Verification**
-  * `POST /accounts/verify` (Lookup customer subscriber details for a specific biller)
-* **Payments (Pay Bill)**
-  * `POST /pay` (Execute bill payment: requires `billerId`, `amount`, `subscriberNumber`)
-* **Reports**
-  * `GET /transactions` (List utility transactions)
-  * `GET /transactions/{transactionId}`
-* **Account Balance**
-  * `GET /accounts/balance` (Get Utility account balance)
+### General / Account
+- `GET /accounts/balance` (View Account Balance)
+
+### Billers
+- `GET /billers` (List all supported utility billers)
+- `GET /billers/{billerId}` (Get specific details for a utility provider)
+- `GET /billers/{billerId}/subscribers/{account}` (Verify Subscriber: Validate account/meter number)
+
+### Payments
+- `POST /pay` (Execute utility bill payment)
+
+### Reports / History
+- `GET /reports/transactions` (List history of utility payments)
+- `GET /reports/transactions/{id}` (Get transaction details by ID)
