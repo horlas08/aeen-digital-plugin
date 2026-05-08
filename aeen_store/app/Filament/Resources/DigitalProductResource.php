@@ -239,7 +239,43 @@ class DigitalProductResource extends Resource
                                     ])->columns(2),
                             ]),
 
-                        // ── 5. Media Gallery ──────────────────────────────────
+                        // ── 5. Company & Region ──────────────────────────────
+                        // Used for multi-store setups. Each company is a separate
+                        // store/region. Products can be scoped to a company and branch
+                        // for inventory, reporting, and order routing.
+                        // For a single store, just pick your one company and branch.
+                        Forms\Components\Tabs\Tab::make('Store / Region')
+                            ->icon('heroicon-o-building-storefront')
+                            ->schema([
+                                Forms\Components\Placeholder::make('store_help')
+                                    ->label('')
+                                    ->content(
+                                        'Assign this product to a store/company and branch. '
+                                        . 'In a multi-store setup each company is a separate storefront. '
+                                        . 'For a single store, select your default company and branch.'
+                                    )
+                                    ->columnSpanFull(),
+
+                                Forms\Components\Select::make('company_id')
+                                    ->label('Company / Store')
+                                    ->options(\TomatoPHP\FilamentEcommerce\Models\Company::pluck('name', 'id'))
+                                    ->searchable()
+                                    ->preload()
+                                    ->live()
+                                    ->default(fn () => \TomatoPHP\FilamentEcommerce\Models\Company::first()?->id),
+
+                                Forms\Components\Select::make('branch_id')
+                                    ->label('Branch')
+                                    ->options(fn (Forms\Get $get) =>
+                                        \TomatoPHP\FilamentEcommerce\Models\Branch::where('company_id', $get('company_id'))
+                                            ->pluck('name', 'id')
+                                    )
+                                    ->searchable()
+                                    ->preload()
+                                    ->default(fn () => \TomatoPHP\FilamentEcommerce\Models\Branch::first()?->id),
+                            ])->columns(2),
+
+                        // ── 6. Media Gallery ──────────────────────────────────
                         Forms\Components\Tabs\Tab::make('Gallery')
                             ->icon('heroicon-o-photo')
                             ->schema([

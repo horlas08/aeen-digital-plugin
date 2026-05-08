@@ -35,12 +35,9 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
-                // OrderSettingsPage is kept for order code prefix and payment method settings.
-                // The shipping section within it is a vendor field we cannot remove without
-                // overriding the entire page — it is harmless to leave it as-is since
-                // we never use shipping in fulfillment.
                 \TomatoPHP\FilamentEcommerce\Filament\Pages\OrderSettingsPage::class,
                 \TomatoPHP\FilamentEcommerce\Filament\Pages\OrderStatusSettingsPage::class,
+                \TomatoPHP\FilamentEcommerce\Filament\Pages\OrderReceiptSettingsPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

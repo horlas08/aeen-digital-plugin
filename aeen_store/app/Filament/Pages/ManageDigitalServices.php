@@ -6,7 +6,7 @@ use Filament\Pages\Page;
 use Filament\Actions\Action;
 use Illuminate\Support\Facades\Artisan;
 use App\Models\ServiceConfiguration;
-use TomatoPHP\FilamentEcommerce\Models\Product;
+use App\Models\Product;
 
 class ManageDigitalServices extends Page
 {
@@ -20,12 +20,12 @@ class ManageDigitalServices extends Page
 
     public $services = [];
 
-    public function mount()
+    public function mount(): void
     {
         $this->loadServices();
     }
 
-    public function loadServices()
+    public function loadServices(): void
     {
         $allDrivers = app('digital-service')->resolveAvailableDrivers();
         $configurations = ServiceConfiguration::all()->keyBy('driver');
@@ -33,57 +33,61 @@ class ManageDigitalServices extends Page
         $services = [];
         foreach ($allDrivers as $driverName) {
             $config = $configurations->get($driverName);
-            $driverInstance = app('digital-service')->driver($driverName);
-            
-            // Collect dynamic capabilities from driver
-            $capabilities = method_exists($driverInstance, 'adminCapabilities') 
-                ? $driverInstance->adminCapabilities() 
-                : [];
 
-            // Estimate stats
-            $productCount = Product::where('meta->domain', 'like', "%{$driverName}%")->count();
+            try {
+                $driverInstance = app('digital-service')->driver($driverName);
+                $capabilities = method_exists($driverInstance, 'adminCapabilities')
+                    ? $driverInstance->adminCapabilities()
+                    : [];
+            } catch (\Throwable) {
+                $capabilities = [];
+            }
+
+            // Count products whose meta->available_providers JSON contains this driver name.
+            // We use a LIKE search on the raw meta JSON column — works for both SQLite and MySQL.
+            $productCount = Product::where('type', 'digital')
+                ->where('meta', 'like', "%\"{$driverName}\"%")
+                ->count();
 
             $services[] = [
-                'name' => $driverName,
-                'is_active' => $config ? $config->is_active : true,
+                'name'         => $driverName,
+                'is_active'    => $config ? (bool) $config->is_active : true,
                 'capabilities' => $capabilities,
-                'stats' => [
+                'stats'        => [
                     'products' => $productCount,
-                ]
+                ],
             ];
         }
 
         $this->services = $services;
     }
 
-    public function toggleService($driverName)
+    public function toggleService(string $driverName): void
     {
         $config = ServiceConfiguration::firstOrCreate(['driver' => $driverName]);
         $config->is_active = !$config->is_active;
         $config->save();
 
-        // If disabled, hide associated products
-        if (!$config->is_active) {
-            Product::where('meta->domain', 'like', "%{$driverName}%")->update(['is_activated' => false]);
-        } else {
-            Product::where('meta->domain', 'like', "%{$driverName}%")->update(['is_activated' => true]);
-        }
+        // Show/hide all products that belong to this driver
+        Product::where('type', 'digital')
+            ->where('meta', 'like', "%\"{$driverName}\"%")
+            ->update(['is_activated' => $config->is_active]);
 
         $this->loadServices();
-        
+
         \Filament\Notifications\Notification::make()
-            ->title("Service updated")
+            ->title($config->is_active ? "{$driverName} enabled" : "{$driverName} disabled")
             ->success()
             ->send();
     }
 
-    public function checkBalance($driverName)
+    public function checkBalance(string $driverName): void
     {
         try {
             $driver = app('digital-service')->driver($driverName);
             if (method_exists($driver, 'checkBalance')) {
                 $balance = $driver->checkBalance();
-                
+
                 \Filament\Notifications\Notification::make()
                     ->title("{$driverName} Balance")
                     ->body("Current Balance: {$balance->amount} {$balance->currency}")
@@ -91,13 +95,13 @@ class ManageDigitalServices extends Page
                     ->send();
             } else {
                 \Filament\Notifications\Notification::make()
-                    ->title("Balance Check Not Supported")
-                    ->danger()
+                    ->title('Balance Check Not Supported')
+                    ->warning()
                     ->send();
             }
         } catch (\Throwable $e) {
             \Filament\Notifications\Notification::make()
-                ->title("Balance Check Failed")
+                ->title('Balance Check Failed')
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -106,13 +110,13 @@ class ManageDigitalServices extends Page
 
     /**
      * Sync catalog for a single driver.
-     * Updates existing products (price changes etc.) via updateOrCreate — no duplicates.
+     * Uses App\Models\Product so meta/provider_product_id/company_id are saved correctly.
      */
     public function syncDriver(string $driverName): void
     {
         try {
             Artisan::call('store:sync-catalog', ['--driver' => $driverName]);
-            $output = Artisan::output();
+            $output = trim(Artisan::output());
 
             \Filament\Notifications\Notification::make()
                 ->title("Synced: {$driverName}")
@@ -134,19 +138,21 @@ class ManageDigitalServices extends Page
     {
         return [
             Action::make('syncCatalog')
-                ->label('Sync Catalog')
+                ->label('Sync All Providers')
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')
                 ->requiresConfirmation()
+                ->modalHeading('Sync All Active Providers')
+                ->modalDescription('This will fetch products from all active API providers and update the catalog. Existing products will be updated (price, availability). No duplicates will be created.')
                 ->action(function () {
                     Artisan::call('store:sync-catalog');
-                    
+
                     \Filament\Notifications\Notification::make()
-                        ->title('Catalog Synced Successfully')
-                        ->body(Artisan::output())
+                        ->title('Full Catalog Sync Complete')
+                        ->body(trim(Artisan::output()) ?: 'Done.')
                         ->success()
                         ->send();
-                        
+
                     $this->loadServices();
                 }),
         ];

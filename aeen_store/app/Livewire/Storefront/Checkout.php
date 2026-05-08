@@ -132,7 +132,16 @@ class Checkout extends Component
             $order->uuid = (string) Str::uuid();
             $order->user_id = auth()->id();
             $order->account_id = auth()->id();
-            $order->company_id = Company::first()?->id;
+
+            // Use the company from the first cart item's product (multi-store aware).
+            // All items in a cart should belong to the same store; if mixed, we fall
+            // back to the first company in the system.
+            $firstProduct = $this->cartItems->first()?->product;
+            $company = ($firstProduct && $firstProduct->company_id)
+                ? \TomatoPHP\FilamentEcommerce\Models\Company::find($firstProduct->company_id)
+                : Company::first();
+
+            $order->company_id = $company?->id;
             $order->name = $this->name;
             $order->phone = $this->phone;
             $order->total = $this->total;
@@ -145,7 +154,6 @@ class Checkout extends Component
             $order->save();
 
             // Generate Invoice
-            $company = Company::first();
             $invoice = FilamentInvoices::create()
                 ->from($company)
                 ->for($order->account)

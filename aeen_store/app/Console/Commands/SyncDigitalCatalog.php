@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use AeenDigital\DigitalServices\Ecommerce\DigitalProductCatalog;
-use TomatoPHP\FilamentEcommerce\Models\Product;
+use App\Models\Product;
 use TomatoPHP\FilamentCms\Models\Category;
 use Illuminate\Support\Str;
 
@@ -38,7 +38,6 @@ class SyncDigitalCatalog extends Command
         $inactiveDrivers = \App\Models\ServiceConfiguration::where('is_active', false)->pluck('driver')->toArray();
 
         if ($drivers === null) {
-            // Get all registered drivers minus inactive
             $allDrivers = app('digital-service')->resolveAvailableDrivers();
             $drivers = array_diff($allDrivers, $inactiveDrivers);
         } else {
@@ -48,6 +47,17 @@ class SyncDigitalCatalog extends Command
         if (empty($drivers)) {
             $this->info('No active drivers to sync.');
             return Command::SUCCESS;
+        }
+
+        // Resolve default company/branch for synced products.
+        // In a multi-store setup you can extend this to accept --company= option.
+        $defaultCompany = \TomatoPHP\FilamentEcommerce\Models\Company::first();
+        $defaultBranch  = $defaultCompany
+            ? \TomatoPHP\FilamentEcommerce\Models\Branch::where('company_id', $defaultCompany->id)->first()
+            : null;
+
+        if (!$defaultCompany) {
+            $this->warn('No company found. Products will be synced without a company assignment. Create a company in Admin → Shop → Companies first.');
         }
 
         try {
@@ -67,45 +77,52 @@ class SyncDigitalCatalog extends Command
                 $category = Category::withTrashed()->where('slug', $categorySlug)->first();
                 if (!$category) {
                     $category = Category::create([
-                        'slug' => $categorySlug,
-                        'for' => 'product',
-                        'type' => 'category',
-                        'name' => ['en' => $categoryName],
+                        'slug'      => $categorySlug,
+                        'for'       => 'product',
+                        'type'      => 'category',
+                        'name'      => ['en' => $categoryName],
                         'is_active' => true,
                     ]);
-                } else if ($category->trashed()) {
+                } elseif ($category->trashed()) {
                     $category->restore();
                     $category->is_active = true;
                     $category->save();
                 }
 
-                // Upsert product using provider_product_id (we use the merged key as the unique id)
-                // Actually the merged key is the $productData->id (category::slug)
                 $mergedKey = $productData->id;
-
-                $meta = $productData->metadata;
+                $meta      = $productData->metadata;
                 $meta['domain'] = $productData->category;
 
-                // Build a slug: short product name + 8-char hash of the full merged key
                 $slugBase   = Str::slug(Str::limit($productData->name, 40, ''));
                 $slugSuffix = substr(md5($mergedKey), 0, 8);
                 $slug       = $slugBase . '-' . $slugSuffix;
 
+                $productFields = [
+                    'provider_product_id' => $mergedKey,
+                    'type'                => 'digital',
+                    'name'                => ['en' => $productData->name],
+                    'price'               => $productData->price,
+                    'category_id'         => $category->id,
+                    'is_activated'        => $productData->available,
+                    'has_unlimited_stock' => true,
+                    'is_in_stock'         => $productData->available,
+                    'has_options'         => false,
+                    'has_multi_price'     => false,
+                    'meta'                => $meta,
+                ];
+
+                // Assign company/branch — only set on create, don't overwrite
+                // if an admin has manually reassigned the product to a different store.
+                if ($defaultCompany) {
+                    $productFields['company_id'] = $defaultCompany->id;
+                }
+                if ($defaultBranch) {
+                    $productFields['branch_id'] = $defaultBranch->id;
+                }
+
                 Product::updateOrCreate(
                     ['slug' => $slug],
-                    [
-                        'provider_product_id' => $mergedKey,
-                        'type'               => 'digital',
-                        'name'               => ['en' => $productData->name],
-                        'price'              => $productData->price,
-                        'category_id'        => $category->id,
-                        'is_activated'       => $productData->available,
-                        'has_unlimited_stock' => true,
-                        'is_in_stock'        => $productData->available,
-                        'has_options'        => false,
-                        'has_multi_price'    => false,
-                        'meta'               => $meta,
-                    ]
+                    $productFields
                 );
 
                 $bar->advance();
