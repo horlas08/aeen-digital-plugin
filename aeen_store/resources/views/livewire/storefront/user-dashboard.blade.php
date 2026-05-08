@@ -579,4 +579,91 @@
             @endif
         </div>
     </div>
+
+    {{-- ── Review Modal ──────────────────────────────────────────────────── --}}
+    @if($showReviewModal)
+        <div
+            x-data
+            x-init="document.body.style.overflow = 'hidden'"
+            x-destroy="document.body.style.overflow = ''"
+            class="fixed inset-0 z-[70] flex items-center justify-center p-4"
+        >
+            {{-- Backdrop --}}
+            <div
+                wire:click="closeReviewModal"
+                class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+            ></div>
+
+            {{-- Modal panel --}}
+            <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 z-10">
+                <button
+                    wire:click="closeReviewModal"
+                    class="absolute top-5 right-5 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors cursor-pointer"
+                >
+                    <x-heroicon-o-x-mark class="w-5 h-5" />
+                </button>
+
+                <h3 class="text-xl font-black text-slate-900 mb-1">Leave a Review</h3>
+                <p class="text-sm text-slate-500 mb-6 line-clamp-1">{{ $reviewProductName }}</p>
+
+                <form wire:submit.prevent="submitReview" class="space-y-5">
+                    {{-- Star picker --}}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Your Rating</label>
+                        <div class="flex gap-2">
+                            @for($i = 1; $i <= 5; $i++)
+                                <button
+                                    type="button"
+                                    wire:click="$set('reviewRating', {{ $i }})"
+                                    class="p-1 transition-transform active:scale-90 cursor-pointer"
+                                >
+                                    @if($i <= $reviewRating)
+                                        <x-heroicon-s-star class="w-9 h-9 text-amber-400" />
+                                    @else
+                                        <x-heroicon-o-star class="w-9 h-9 text-slate-200 hover:text-amber-200" />
+                                    @endif
+                                </button>
+                            @endfor
+                        </div>
+                        @error('reviewRating') <span class="text-xs text-red-500 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    {{-- Comment --}}
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Comment <span class="normal-case font-normal">(optional)</span></label>
+                        <textarea
+                            wire:model="reviewComment"
+                            rows="4"
+                            placeholder="How was your experience with this product?"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all text-sm resize-none"
+                        ></textarea>
+                        @error('reviewComment') <span class="text-xs text-red-500 mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="flex gap-3 pt-2">
+                        <button
+                            type="button"
+                            wire:click="closeReviewModal"
+                            class="flex-1 py-3 border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            wire:loading.attr="disabled"
+                            class="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-teal-600 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center"
+                        >
+                            <span wire:loading.remove wire:target="submitReview">Submit Review</span>
+                            <span wire:loading wire:target="submitReview">
+                                <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 </div>

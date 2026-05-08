@@ -46,7 +46,7 @@
                             </a>
                             <form method="POST" action="{{ route('store.logout') }}" class="inline">
                                 @csrf
-                                <button type="submit" class="text-sm font-medium text-white bg-slate-700 hover:bg-slate-900 px-4 py-2 rounded-full transition-colors shadow-sm">
+                                <button type="submit" class="text-sm font-medium text-white bg-slate-700 hover:bg-slate-900 px-4 py-2 rounded-full transition-colors shadow-sm cursor-pointer">
                                     Sign Out
                                 </button>
                             </form>

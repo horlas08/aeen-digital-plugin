@@ -83,13 +83,23 @@ class User extends Authenticatable
         });
         
         static::updated(function ($user) {
-            \DB::table('accounts')->where('id', $user->id)->update([
-                'name' => $user->name,
-                'username' => $user->email,
-                'email' => $user->email,
-                'password' => $user->password,
-                'updated_at' => now(),
-            ]);
+            // Only sync to accounts when name, email, or password actually changed.
+            // Avoid syncing on every update (e.g. remember_token, wallet_balance)
+            // because AuthenticateSession hashes the password at login and any
+            // unnecessary write can cause a session-expired loop.
+            $dirty = $user->getDirty();
+            $syncFields = array_intersect_key($dirty, array_flip(['name', 'email', 'password']));
+
+            if (empty($syncFields)) {
+                return;
+            }
+
+            $update = ['updated_at' => now()];
+            if (isset($syncFields['name']))     $update['name']     = $user->name;
+            if (isset($syncFields['email']))    { $update['username'] = $user->email; $update['email'] = $user->email; }
+            if (isset($syncFields['password'])) $update['password'] = $user->password;
+
+            \DB::table('accounts')->where('id', $user->id)->update($update);
         });
     }
 

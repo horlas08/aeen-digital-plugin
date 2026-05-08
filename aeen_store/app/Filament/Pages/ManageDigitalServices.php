@@ -104,6 +104,32 @@ class ManageDigitalServices extends Page
         }
     }
 
+    /**
+     * Sync catalog for a single driver.
+     * Updates existing products (price changes etc.) via updateOrCreate — no duplicates.
+     */
+    public function syncDriver(string $driverName): void
+    {
+        try {
+            Artisan::call('store:sync-catalog', ['--driver' => $driverName]);
+            $output = Artisan::output();
+
+            \Filament\Notifications\Notification::make()
+                ->title("Synced: {$driverName}")
+                ->body($output ?: 'Done.')
+                ->success()
+                ->send();
+        } catch (\Throwable $e) {
+            \Filament\Notifications\Notification::make()
+                ->title("Sync failed: {$driverName}")
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
+
+        $this->loadServices();
+    }
+
     protected function getHeaderActions(): array
     {
         return [

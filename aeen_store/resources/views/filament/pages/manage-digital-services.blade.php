@@ -42,6 +42,18 @@
                         {{ $service['is_active'] ? 'Disable' : 'Enable' }}
                     </x-filament::button>
 
+                    <x-filament::button
+                        wire:click="syncDriver('{{ $service['name'] }}')"
+                        wire:loading.attr="disabled"
+                        wire:target="syncDriver('{{ $service['name'] }}')"
+                        color="info"
+                        size="sm"
+                        icon="heroicon-o-arrow-path"
+                    >
+                        <span wire:loading.remove wire:target="syncDriver('{{ $service['name'] }}')">Sync</span>
+                        <span wire:loading wire:target="syncDriver('{{ $service['name'] }}')">Syncing…</span>
+                    </x-filament::button>
+
                     @if(in_array('balance', $service['capabilities']))
                         <x-filament::button 
                             wire:click="checkBalance('{{ $service['name'] }}')"

@@ -23,6 +23,13 @@ class UserDashboard extends Component
     // Wallet topup
     public $topupCode;
 
+    // Review modal
+    public $reviewProductId = null;
+    public $reviewProductName = '';
+    public $reviewRating = 5;
+    public $reviewComment = '';
+    public $showReviewModal = false;
+
     public function mount()
     {
         $user = Auth::user();
@@ -53,6 +60,87 @@ class UserDashboard extends Component
             ->title('Removed from wishlist')
             ->success()
             ->send();
+    }
+
+    public function openReviewModal($productId, $productName)
+    {
+        // Verify the user actually purchased this product and it's completed
+        $hasPurchased = Order::where('user_id', Auth::id())
+            ->where('status', 'completed')
+            ->whereHas('ordersItems', fn($q) => $q->where('product_id', $productId))
+            ->exists();
+
+        if (!$hasPurchased) {
+            \Filament\Notifications\Notification::make()
+                ->title('Purchase required')
+                ->body('You can only review products you have purchased.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $alreadyReviewed = \App\Models\Review::where('user_id', Auth::id())
+            ->where('product_id', $productId)
+            ->exists();
+
+        if ($alreadyReviewed) {
+            \Filament\Notifications\Notification::make()
+                ->title('Already reviewed')
+                ->body('You have already submitted a review for this product.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $this->reviewProductId = $productId;
+        $this->reviewProductName = $productName;
+        $this->reviewRating = 5;
+        $this->reviewComment = '';
+        $this->showReviewModal = true;
+    }
+
+    public function submitReview()
+    {
+        $this->validate([
+            'reviewRating'  => 'required|integer|min:1|max:5',
+            'reviewComment' => 'nullable|string|max:1000',
+        ]);
+
+        // Double-check purchase before saving
+        $hasPurchased = Order::where('user_id', Auth::id())
+            ->where('status', 'completed')
+            ->whereHas('ordersItems', fn($q) => $q->where('product_id', $this->reviewProductId))
+            ->exists();
+
+        if (!$hasPurchased) {
+            $this->showReviewModal = false;
+            return;
+        }
+
+        \App\Models\Review::create([
+            'user_id'     => Auth::id(),
+            'product_id'  => $this->reviewProductId,
+            'rating'      => $this->reviewRating,
+            'comment'     => $this->reviewComment,
+            'is_approved' => true,
+        ]);
+
+        $this->showReviewModal = false;
+        $this->reviewProductId = null;
+        $this->reviewProductName = '';
+        $this->reviewRating = 5;
+        $this->reviewComment = '';
+
+        \Filament\Notifications\Notification::make()
+            ->title('Review submitted!')
+            ->body('Thank you for your feedback.')
+            ->success()
+            ->send();
+    }
+
+    public function closeReviewModal()
+    {
+        $this->showReviewModal = false;
     }
 
     public function applyGiftCard()

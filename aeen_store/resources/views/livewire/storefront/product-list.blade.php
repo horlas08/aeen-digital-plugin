@@ -116,7 +116,19 @@
                                         </a>
                                     </h3>
                                     
-                                    <div class="mt-auto pt-4 flex items-center justify-between gap-4">
+                                    {{-- Star rating --}}
+                                    @php
+                                        $cardAvg = \App\Models\Review::where('product_id', $product->id)->where('is_approved', true)->avg('rating') ?? 0;
+                                        $cardCount = \App\Models\Review::where('product_id', $product->id)->where('is_approved', true)->count();
+                                    @endphp
+                                    <div class="flex items-center gap-1 mt-2 mb-1">
+                                        @for($s = 1; $s <= 5; $s++)
+                                            <x-heroicon-s-star class="w-3.5 h-3.5 {{ $s <= round($cardAvg) ? 'text-amber-400' : 'text-slate-200' }}" />
+                                        @endfor
+                                        <span class="text-xs text-slate-400 font-medium ml-1">({{ $cardCount }})</span>
+                                    </div>
+
+                                    <div class="mt-auto pt-3 flex items-center justify-between gap-4">
                                         <div class="flex flex-col">
                                             @if($product->discount > 0)
                                                 <span class="text-xs text-slate-400 line-through">${{ number_format($product->price, 2) }}</span>
@@ -126,14 +138,35 @@
                                             @endif
                                         </div>
                                         <div class="flex gap-2">
-                                            <button wire:click="toggleWishlist({{ $product->id }})" class="p-3 bg-white border border-slate-200 text-slate-400 rounded-xl hover:text-red-500 hover:border-red-200 transition-all shadow-sm" title="Add to Wishlist">
-                                                <x-heroicon-o-heart class="w-4 h-4" />
+                                            @php
+                                                $inWishlist = auth()->check()
+                                                    ? \App\Models\Wishlist::where('account_id', auth()->id())->where('product_id', $product->id)->exists()
+                                                    : false;
+                                            @endphp
+                                            <button
+                                                wire:click="toggleWishlist({{ $product->id }})"
+                                                wire:loading.attr="disabled"
+                                                class="p-3 border rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed
+                                                    {{ $inWishlist
+                                                        ? 'bg-red-50 border-red-200 text-red-500 hover:bg-red-100'
+                                                        : 'bg-white border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200' }}"
+                                                title="{{ $inWishlist ? 'Remove from Wishlist' : 'Add to Wishlist' }}"
+                                            >
+                                                @if($inWishlist)
+                                                    <x-heroicon-s-heart class="w-4 h-4" />
+                                                @else
+                                                    <x-heroicon-o-heart class="w-4 h-4" />
+                                                @endif
                                             </button>
-                                            <button wire:click="$dispatch('add-to-compare', { productId: {{ $product->id }} })" class="p-3 bg-white border border-slate-200 text-slate-400 rounded-xl hover:text-teal-600 hover:border-teal-600 transition-all shadow-sm" title="Add to Compare">
+                                            <button
+                                                wire:click="$dispatch('add-to-compare', { productId: {{ $product->id }} })"
+                                                class="p-3 bg-white border border-slate-200 text-slate-400 rounded-xl hover:text-teal-600 hover:border-teal-600 transition-all shadow-sm cursor-pointer"
+                                                title="Add to Compare"
+                                            >
                                                 <x-heroicon-o-arrows-right-left class="w-4 h-4" />
                                             </button>
-                                            <button 
-                                                wire:click="addToCart({{ $product->id }})" 
+                                            <button
+                                                wire:click="addToCart({{ $product->id }})"
                                                 wire:loading.attr="disabled"
                                                 class="p-3 rounded-xl bg-slate-900 text-white hover:bg-teal-600 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed relative"
                                             >

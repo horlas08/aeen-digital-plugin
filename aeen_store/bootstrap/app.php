@@ -16,11 +16,24 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SyncAuthGuards::class,
             \App\Http\Middleware\TrackReferralCode::class,
         ]);
-        
-        // Redirect unauthenticated web users to storefront login (not /admin/login)
-        $middleware->redirectGuestsTo(fn () => route('store.login'));
-        // Redirect already-authenticated users away from guest pages
-        $middleware->redirectUsersTo(fn () => route('store.index'));
+
+        // Only redirect unauthenticated storefront users to the storefront login.
+        // Admin panel (/admin/*) handles its own auth redirects via Filament.
+        $middleware->redirectGuestsTo(function (\Illuminate\Http\Request $request) {
+            if ($request->is('admin') || $request->is('admin/*')) {
+                return null; // Let Filament handle it
+            }
+            return route('store.login');
+        });
+
+        // Only redirect already-authenticated storefront users away from guest pages.
+        // Admin panel users must not be bounced to the storefront.
+        $middleware->redirectUsersTo(function (\Illuminate\Http\Request $request) {
+            if ($request->is('admin') || $request->is('admin/*')) {
+                return null; // Let Filament handle it
+            }
+            return route('store.index');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

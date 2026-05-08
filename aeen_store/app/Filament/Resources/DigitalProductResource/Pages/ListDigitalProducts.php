@@ -15,20 +15,9 @@ class ListDigitalProducts extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\Action::make('sync')
-                ->label('Sync Catalog')
-                ->icon('heroicon-o-arrow-path')
-                ->color('info')
-                ->action(function () {
-                    \Illuminate\Support\Facades\Artisan::call('store:sync-catalog');
-                    \Filament\Notifications\Notification::make()
-                        ->title('Catalog Synced Successfully')
-                        ->success()
-                        ->send();
-                })
-                ->requiresConfirmation(),
             Actions\LocaleSwitcher::make(),
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()
+                ->label('Create Manual Product'),
         ];
     }
 }

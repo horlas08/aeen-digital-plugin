@@ -202,37 +202,39 @@
                 </div>
 
                 @auth
-                    <form wire:submit.prevent="submitReview" class="space-y-4">
-                        <h3 class="font-bold text-slate-900">Share your thoughts</h3>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Rating</label>
-                            <div class="flex gap-2">
-                                @for($i = 1; $i <= 5; $i++)
-                                    <button type="button" wire:click="$set('reviewRating', {{ $i }})" class="p-1 transition-transform active:scale-90">
-                                        @if($i <= $reviewRating)
-                                            <x-heroicon-s-star class="w-8 h-8 text-amber-400" />
-                                        @else
-                                            <x-heroicon-o-star class="w-8 h-8 text-slate-200 hover:text-amber-200" />
-                                        @endif
-                                    </button>
-                                @endfor
-                            </div>
+                    @php
+                        $hasPurchased = \TomatoPHP\FilamentEcommerce\Models\Order::where('user_id', auth()->id())
+                            ->where('status', 'completed')
+                            ->whereHas('ordersItems', fn($q) => $q->where('product_id', $product->id))
+                            ->exists();
+                        $hasReviewed = \App\Models\Review::where('user_id', auth()->id())
+                            ->where('product_id', $product->id)
+                            ->exists();
+                    @endphp
+
+                    @if($hasPurchased && !$hasReviewed)
+                        <div class="p-5 bg-teal-50 border border-teal-100 rounded-2xl text-center">
+                            <x-heroicon-o-star class="w-8 h-8 text-teal-500 mx-auto mb-2" />
+                            <p class="text-sm font-bold text-teal-800 mb-1">You've purchased this product!</p>
+                            <p class="text-xs text-teal-600 mb-4">Head to your dashboard to leave a review.</p>
+                            <a href="{{ route('store.dashboard') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-600 text-white rounded-xl text-sm font-bold hover:bg-teal-700 transition-colors">
+                                <x-heroicon-o-pencil-square class="w-4 h-4" />
+                                Write a Review
+                            </a>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Comment</label>
-                            <textarea wire:model="reviewComment" rows="4" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-teal-500 transition-all text-sm" placeholder="How was your experience?"></textarea>
-                            @error('reviewComment') <span class="text-xs text-red-500 mt-1">{{ $message }}</span> @enderror
+                    @elseif($hasReviewed)
+                        <div class="p-5 bg-slate-50 border border-slate-100 rounded-2xl text-center">
+                            <x-heroicon-s-check-circle class="w-8 h-8 text-teal-500 mx-auto mb-2" />
+                            <p class="text-sm font-bold text-slate-700">You've already reviewed this product.</p>
+                            <p class="text-xs text-slate-500 mt-1">Thank you for your feedback!</p>
                         </div>
-                        <button type="submit" wire:loading.attr="disabled" class="w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-all cursor-pointer disabled:opacity-50 flex justify-center items-center">
-                            <span wire:loading.remove wire:target="submitReview">Post Review</span>
-                            <span wire:loading wire:target="submitReview">
-                                <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                            </span>
-                        </button>
-                    </form>
+                    @else
+                        <div class="p-5 bg-slate-50 border border-slate-100 rounded-2xl text-center">
+                            <x-heroicon-o-lock-closed class="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                            <p class="text-sm font-bold text-slate-600">Purchase required to review</p>
+                            <p class="text-xs text-slate-400 mt-1">Only verified buyers can leave a review.</p>
+                        </div>
+                    @endif
                 @else
                     <div class="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-center">
                         <p class="text-sm text-slate-600 mb-4">You must be logged in to post a review.</p>

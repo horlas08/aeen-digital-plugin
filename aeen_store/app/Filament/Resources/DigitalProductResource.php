@@ -4,27 +4,40 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\DigitalProductResource\Pages;
 use App\Models\Product;
-use TomatoPHP\FilamentEcommerce\Models\Company;
-use TomatoPHP\FilamentEcommerce\Models\Branch;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
+use Filament\Resources\Concerns\Translatable;
 use Filament\Tables;
 use Filament\Tables\Table;
 use TomatoPHP\FilamentCms\Models\Category;
 use Illuminate\Support\Str;
 
-use Filament\Resources\Concerns\Translatable;
-
+/**
+ * Digital Products Resource
+ *
+ * Covers TWO kinds of products:
+ *
+ *  1. API-synced products  — fetched from external providers (esimaccess, reloadly, etc.)
+ *                            via "Sync Catalog". These have `meta.available_providers` set.
+ *
+ *  2. Manual products      — created by admins (ebooks, internal gift cards, etc.)
+ *                            These are created here and fulfilled internally.
+ *
+ * Digital Services (the API drivers) are managed separately under
+ * Settings → Digital Services.
+ */
 class DigitalProductResource extends Resource
 {
     use Translatable;
 
     protected static ?string $model = Product::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-cloud';
+    protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
 
     protected static ?string $navigationGroup = 'Shop';
+
+    protected static ?int $navigationSort = 2;
 
     public static function getPluralLabel(): ?string
     {
@@ -42,169 +55,153 @@ class DigitalProductResource extends Resource
             ->schema([
                 Forms\Components\Tabs::make('Tabs')
                     ->tabs([
-                        Forms\Components\Tabs\Tab::make('Details')
+
+                        // ── 1. Basic Info ─────────────────────────────────────
+                        Forms\Components\Tabs\Tab::make('Basic Info')
                             ->icon('heroicon-o-information-circle')
                             ->schema([
                                 Forms\Components\Hidden::make('type')->default('digital'),
+
                                 Forms\Components\TextInput::make('name')
+                                    ->label('Product Name')
                                     ->lazy()
-                                    ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set) => $set('slug', Str::slug($get('name'))))
-                                    ->required(),
+                                    ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set) =>
+                                        $set('slug', Str::slug($get('name')))
+                                    )
+                                    ->required()
+                                    ->columnSpanFull(),
+
                                 Forms\Components\TextInput::make('slug')
                                     ->required()
                                     ->maxLength(255),
-                                Forms\Components\Textarea::make('about')->columnSpanFull(),
+
                                 Forms\Components\TextInput::make('sku')
-                                    ->default(uniqid())
+                                    ->label('SKU')
+                                    ->default(fn () => 'DIG-' . strtoupper(Str::random(8)))
                                     ->unique(Product::class, 'sku', ignoreRecord: true),
+
                                 Forms\Components\TextInput::make('price')
+                                    ->label('Price (USD)')
                                     ->required()
                                     ->numeric()
                                     ->prefix('$'),
+
                                 Forms\Components\TextInput::make('discount')
+                                    ->label('Discount Amount (USD)')
                                     ->numeric()
-                                    ->live()
-                                    ->prefix('%')
+                                    ->prefix('$')
                                     ->default(0),
-                                Forms\Components\Toggle::make('is_activated')->columnSpanFull()->default(true),
+
+                                Forms\Components\Textarea::make('about')
+                                    ->label('Short Description')
+                                    ->rows(3)
+                                    ->columnSpanFull(),
+
+                                Forms\Components\Toggle::make('is_activated')
+                                    ->label('Active (visible in store)')
+                                    ->default(true)
+                                    ->columnSpanFull(),
                             ])->columns(2),
-                        
-                        Forms\Components\Tabs\Tab::make('Digital Service')
-                            ->icon('heroicon-o-cpu-chip')
-                            ->schema([
-                                Forms\Components\Placeholder::make('provider_info')
-                                    ->label('Provider Availability')
-                                    ->content(function (Product $record) {
-                                        return collect($record->meta['available_providers'] ?? [])
-                                            ->map(function ($provider) {
-                                                if (is_array($provider)) {
-                                                    $name = ucfirst($provider['driver'] ?? 'Provider');
-                                                    $price = isset($provider['price']) ? ' - $' . number_format((float) $provider['price'], 2) : '';
 
-                                                    return "{$name}{$price}";
-                                                }
-
-                                                return ucfirst((string) $provider);
-                                            })
-                                            ->implode("\n");
-                                    }),
-                                
-                                Forms\Components\TextInput::make('meta->domain')
-                                    ->label('Domain (e.g. airtime, giftcards)')
-                                    ->disabled(),
-                                
-                                Forms\Components\KeyValue::make('meta')
-                                    ->label('All Metadata')
-                                    ->disabled()
-                                    ->dehydrated(false),
-                            ])->columns(1),
-
-                        Forms\Components\Tabs\Tab::make('Categorization')
+                        // ── 2. Category & Media ───────────────────────────────
+                        Forms\Components\Tabs\Tab::make('Category & Media')
                             ->icon('heroicon-o-tag')
                             ->schema([
-                                Forms\Components\SpatieMediaLibraryFileUpload::make('feature_image')
-                                    ->columnSpanFull()
-                                    ->collection('feature_image'),
                                 Forms\Components\Select::make('category_id')
-                                    ->columnSpanFull()
+                                    ->label('Category')
                                     ->searchable()
                                     ->preload()
-                                    ->options(Category::query()
-                                        ->where('for', 'product')
-                                        ->where('type', 'category')
-                                        ->pluck('name', 'id')
-                                        ->toArray()
-                                    ),
-                                Forms\Components\RichEditor::make('description')->columnSpanFull(),
-                                Forms\Components\RichEditor::make('details')->columnSpanFull(),
-                            ])->columns(2),
+                                    ->options(
+                                        Category::query()
+                                            ->where('for', 'product')
+                                            ->where('type', 'category')
+                                            ->pluck('name', 'id')
+                                            ->toArray()
+                                    )
+                                    ->helperText('Manage categories via CMS → Categories in the sidebar.')
+                                    ->columnSpanFull(),
 
-                        Forms\Components\Tabs\Tab::make('Company & Region')
-                            ->icon('heroicon-o-building-office')
-                            ->schema([
-                                Forms\Components\Select::make('company_id')
-                                    ->label('Company / Region')
-                                    ->options(Company::pluck('name', 'id'))
-                                    ->searchable()
-                                    ->preload()
-                                    ->live()
-                                    ->required(),
-                                Forms\Components\Select::make('branch_id')
-                                    ->label('Branch / physical location')
-                                    ->options(fn (Forms\Get $get) => Branch::where('company_id', $get('company_id'))->pluck('name', 'id'))
-                                    ->searchable()
-                                    ->preload()
-                                    ->required(),
-                            ])->columns(2),
+                                Forms\Components\SpatieMediaLibraryFileUpload::make('feature_image')
+                                    ->label('Product Image')
+                                    ->collection('feature_image')
+                                    ->image()
+                                    ->columnSpanFull(),
 
-                        Forms\Components\Tabs\Tab::make('Digital Delivery')
+                                Forms\Components\RichEditor::make('description')
+                                    ->label('Full Description')
+                                    ->columnSpanFull(),
+
+                                Forms\Components\RichEditor::make('details')
+                                    ->label('Additional Details')
+                                    ->columnSpanFull(),
+                            ])->columns(1),
+
+                        // ── 3. Fulfillment Type ───────────────────────────────
+                        // Only relevant for manually-created products.
+                        // API-synced products have this set automatically by the sync command.
+                        Forms\Components\Tabs\Tab::make('Fulfillment')
                             ->icon('heroicon-o-bolt')
                             ->schema([
-                                Forms\Components\Select::make('domain')
-                                    ->label('Service Domain')
-                                    ->dehydrated(false)
-                                    ->afterStateHydrated(fn (Forms\Components\Select $component, ?Product $record) => $component->state($record?->meta['domain'] ?? null))
-                                    ->options([
-                                        'airtime' => 'Airtime',
-                                        'data' => 'Data Bundle',
-                                        'utility' => 'Utility (Electricity/Water)',
-                                        'giftcards' => 'Gift Cards',
-                                        'aeen_giftcard' => 'Aeen Gift Card (Internal)',
-                                    ])
-                                    ->required()
-                                    ->live()
-                                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('meta->domain', $state)),
-                                
-                                Forms\Components\Select::make('available_providers')
-                                    ->label('Available Providers')
-                                    ->multiple()
-                                    ->dehydrated(false)
-                                    ->afterStateHydrated(function (Forms\Components\Select $component, ?Product $record) {
-                                        $providers = collect($record?->meta['available_providers'] ?? [])
-                                            ->map(fn ($provider) => is_array($provider) ? ($provider['driver'] ?? null) : $provider)
-                                            ->filter()
-                                            ->values()
-                                            ->all();
+                                Forms\Components\Placeholder::make('fulfillment_help')
+                                    ->label('')
+                                    ->content(function (?Product $record): string {
+                                        if (!$record) {
+                                            return 'Set the fulfillment type for this product. '
+                                                . 'For products synced from API providers, this is set automatically — '
+                                                . 'you do not need to change it.';
+                                        }
 
-                                        $component->state($providers);
+                                        $providers = $record->meta['available_providers'] ?? [];
+                                        if (!empty($providers)) {
+                                            $list = collect($providers)
+                                                ->map(fn ($p) => is_array($p)
+                                                    ? ucfirst($p['driver'] ?? '?') . ' ($' . number_format((float)($p['price'] ?? 0), 2) . ')'
+                                                    : ucfirst((string) $p)
+                                                )
+                                                ->implode(', ');
+                                            return "This product is fulfilled via API providers: {$list}";
+                                        }
+
+                                        return 'This is a manually-managed product. Set the fulfillment domain below.';
                                     })
-                                    ->options([
-                                        'mtn' => 'MTN',
-                                        'glo' => 'Glo',
-                                        'airtel' => 'Airtel',
-                                        '9mobile' => '9mobile',
-                                        'smile' => 'Smile',
-                                        'spectranet' => 'Spectranet',
-                                    ])
-                                    ->live()
-                                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('meta->available_providers', $state)),
+                                    ->columnSpanFull(),
 
-                                Forms\Components\KeyValue::make('meta')
-                                    ->label('Additional Configuration')
-                            ])->columns(2),
-                        Forms\Components\Tabs\Tab::make('Inventory & Variants')
+                                Forms\Components\Select::make('meta->domain')
+                                    ->label('Fulfillment Domain')
+                                    ->options([
+                                        'aeen_giftcard' => 'Aeen Internal Gift Card (generates a redeemable code)',
+                                        'giftcards'     => 'Third-Party Gift Card (via API provider)',
+                                        'airtime'       => 'Airtime / Mobile Top-Up (via API provider)',
+                                        'esim'          => 'eSIM Plan (via API provider)',
+                                        'utility'       => 'Utility Bill Payment (via API provider)',
+                                        'download'      => 'Downloadable File (ebook, template, etc.)',
+                                    ])
+                                    ->helperText(
+                                        'For API-synced products this is set automatically. '
+                                        . 'For manual products, choose "Aeen Internal Gift Card" or "Downloadable File".'
+                                    )
+                                    ->columnSpanFull(),
+                            ])->columns(1),
+
+                        // ── 4. Variants & Pricing ─────────────────────────────
+                        Forms\Components\Tabs\Tab::make('Variants & Pricing')
                             ->icon('heroicon-o-swatch')
                             ->schema([
                                 Forms\Components\Toggle::make('has_options')
-                                    ->label('Has Variants / Options')
-                                    ->live(),
-                                Forms\Components\TextInput::make('min_stock_alert')
-                                    ->label('Min Stock Alert')
-                                    ->numeric()
-                                    ->default(0),
-                                Forms\Components\TextInput::make('max_stock_alert')
-                                    ->label('Max Stock Alert')
-                                    ->numeric()
-                                    ->default(0),
+                                    ->label('This product has variants (e.g. $10 / $25 / $50 denominations)')
+                                    ->live()
+                                    ->columnSpanFull(),
+
                                 Forms\Components\Repeater::make('meta->options')
                                     ->hidden(fn (Forms\Get $get) => !$get('has_options'))
-                                    ->label('Options')
+                                    ->label('Variants')
                                     ->itemLabel(fn (array $state): ?string => $state['name'] ?? null)
                                     ->collapsed()
                                     ->collapsible()
                                     ->cloneable()
                                     ->schema([
                                         Forms\Components\TextInput::make('name')
+                                            ->label('Variant Name (e.g. "$10 Card")')
                                             ->required(),
                                         Forms\Components\Repeater::make('values')
                                             ->itemLabel(fn (array $state): ?string => $state['value'] ?? null)
@@ -217,7 +214,7 @@ class DigitalProductResource extends Resource
                                                     ->required()
                                                     ->columnSpanFull(),
                                                 Forms\Components\Toggle::make('has_custom_price')
-                                                    ->label('Custom Price for this value')
+                                                    ->label('Custom price for this value')
                                                     ->columnSpanFull()
                                                     ->live(),
                                                 Forms\Components\TextInput::make('price')
@@ -227,18 +224,23 @@ class DigitalProductResource extends Resource
                                                 Forms\Components\TextInput::make('discount')
                                                     ->hidden(fn (Forms\Get $get) => !$get('has_custom_price'))
                                                     ->numeric()
-                                                    ->prefix('%'),
+                                                    ->prefix('$'),
                                             ])->columns(2),
                                     ])->columnSpanFull(),
-                                
-                                Forms\Components\Section::make('Stock Control')
+
+                                Forms\Components\Section::make('Stock')
                                     ->schema([
-                                        Forms\Components\Toggle::make('is_in_stock')->default(true),
-                                        Forms\Components\Toggle::make('has_unlimited_stock')->default(true),
+                                        Forms\Components\Toggle::make('is_in_stock')
+                                            ->label('In Stock')
+                                            ->default(true),
+                                        Forms\Components\Toggle::make('has_unlimited_stock')
+                                            ->label('Unlimited Stock')
+                                            ->default(true),
                                     ])->columns(2),
                             ]),
 
-                        Forms\Components\Tabs\Tab::make('Media Gallery')
+                        // ── 5. Media Gallery ──────────────────────────────────
+                        Forms\Components\Tabs\Tab::make('Gallery')
                             ->icon('heroicon-o-photo')
                             ->schema([
                                 Forms\Components\SpatieMediaLibraryFileUpload::make('gallery')
@@ -248,6 +250,7 @@ class DigitalProductResource extends Resource
                                     ->image()
                                     ->columnSpanFull(),
                             ]),
+
                     ])->columnSpanFull(),
             ]);
     }
@@ -255,70 +258,130 @@ class DigitalProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->headerActions([
-                Tables\Actions\ExportAction::make()
-                    ->exporter(\TomatoPHP\FilamentEcommerce\Filament\Export\ExportProducts::class),
-                Tables\Actions\ImportAction::make()
-                    ->importer(\TomatoPHP\FilamentEcommerce\Filament\Import\ImportProducts::class),
-            ])
             ->columns([
-                Tables\Columns\SpatieMediaLibraryImageColumn::make('feature_image')->square()->collection('feature_image'),
-                Tables\Columns\TextColumn::make('name')->searchable(),
-                Tables\Columns\TextColumn::make('price')->money('USD')->sortable(),
+                Tables\Columns\SpatieMediaLibraryImageColumn::make('feature_image')
+                    ->square()
+                    ->collection('feature_image'),
+
+                Tables\Columns\TextColumn::make('name')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('price')
+                    ->money('USD')
+                    ->sortable(),
+
                 Tables\Columns\TextColumn::make('meta->domain')
-                    ->label('Domain')
+                    ->label('Type')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'airtime' => 'info',
-                        'giftcards' => 'success',
-                        'esim' => 'warning',
-                        'utility' => 'danger',
-                        default => 'gray',
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'airtime'       => 'Airtime',
+                        'giftcards'     => 'Gift Card (API)',
+                        'esim'          => 'eSIM',
+                        'utility'       => 'Utility',
+                        'aeen_giftcard' => 'Aeen Gift Card',
+                        'download'      => 'Download',
+                        default         => $state ?? 'Unknown',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'airtime'       => 'info',
+                        'giftcards'     => 'success',
+                        'esim'          => 'warning',
+                        'utility'       => 'danger',
+                        'aeen_giftcard' => 'primary',
+                        'download'      => 'gray',
+                        default         => 'gray',
                     }),
-                Tables\Columns\ToggleColumn::make('is_activated'),
-                Tables\Columns\TextColumn::make('category.name'),
+
+                Tables\Columns\TextColumn::make('category.name')
+                    ->label('Category')
+                    ->sortable(),
+
+                Tables\Columns\IconColumn::make('meta->available_providers')
+                    ->label('API Synced')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-cloud-arrow-down')
+                    ->falseIcon('heroicon-o-pencil-square')
+                    ->trueColor('success')
+                    ->falseColor('gray')
+                    ->state(fn (Product $record): bool => !empty($record->meta['available_providers'] ?? []))
+                    ->tooltip(fn (Product $record): string => !empty($record->meta['available_providers'] ?? [])
+                        ? 'Synced from API provider'
+                        : 'Manually created'
+                    ),
+
+                Tables\Columns\ToggleColumn::make('is_activated')
+                    ->label('Active'),
             ])
             ->groups([
-                Tables\Grouping\Group::make('type')
-                    ->label('Product Type')
-                    ->collapsible(),
                 Tables\Grouping\Group::make('meta->domain')
-                    ->label('Domain')
+                    ->label('Type')
                     ->collapsible(),
                 Tables\Grouping\Group::make('category.name')
                     ->label('Category')
                     ->collapsible(),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('company_id')
-                    ->label('Company / Region')
-                    ->options(Company::pluck('name', 'id'))
-                    ->searchable(),
-                Tables\Filters\SelectFilter::make('branch_id')
-                    ->label('Branch')
-                    ->options(Branch::pluck('name', 'id'))
-                    ->searchable(),
                 Tables\Filters\SelectFilter::make('category_id')
-                    ->options(Category::query()->where('for', 'product')->where('type', 'category')->pluck('name', 'id')->toArray())
+                    ->label('Category')
+                    ->options(
+                        Category::query()
+                            ->where('for', 'product')
+                            ->where('type', 'category')
+                            ->pluck('name', 'id')
+                            ->toArray()
+                    ),
+                Tables\Filters\TernaryFilter::make('is_activated')
+                    ->label('Active'),
+            ])
+            ->headerActions([
+                // Sync all API products
+                Tables\Actions\Action::make('sync_all')
+                    ->label('Sync All API Products')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Sync All API Products')
+                    ->modalDescription(
+                        'This will fetch products from all active API providers (esimaccess, reloadly, etc.) '
+                        . 'and update existing products or create new ones. '
+                        . 'Manually-created products are not affected.'
+                    )
+                    ->action(function () {
+                        \Illuminate\Support\Facades\Artisan::call('store:sync-catalog');
+                        \Filament\Notifications\Notification::make()
+                            ->title('API Catalog Synced')
+                            ->body(\Illuminate\Support\Facades\Artisan::output() ?: 'Done.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->actions([
                 Tables\Actions\ReplicateAction::make()
                     ->beforeReplicaSaved(function (Product $replica) {
-                        $replica->sku = $replica->sku . '-copy-' . rand(1, 100);
+                        $replica->sku = 'DIG-' . strtoupper(Str::random(8));
+                        $replica->slug = $replica->slug . '-copy';
                     }),
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\BulkAction::make('activate')
+                        ->label('Activate Selected')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
-                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => $records->each->update(['is_activated' => true]))
+                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) =>
+                            $records->each->update(['is_activated' => true])
+                        )
                         ->deselectRecordsAfterCompletion(),
                     Tables\Actions\BulkAction::make('deactivate')
+                        ->label('Deactivate Selected')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => $records->each->update(['is_activated' => false]))
+                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) =>
+                            $records->each->update(['is_activated' => false])
+                        )
                         ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
@@ -329,17 +392,15 @@ class DigitalProductResource extends Resource
     {
         return [
             \TomatoPHP\FilamentEcommerce\Filament\Resources\ProductResource\RelationManagers\ProductReviewManager::make(),
-            \TomatoPHP\FilamentEcommerce\Filament\Resources\ProductResource\RelationManagers\CodesManager::make(),
         ];
     }
 
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListDigitalProducts::route('/'),
+            'index'  => Pages\ListDigitalProducts::route('/'),
             'create' => Pages\CreateDigitalProduct::route('/create'),
-            'edit' => Pages\EditDigitalProduct::route('/{record}/edit'),
-            'dashboard' => Pages\ProviderDashboard::route('/dashboard'),
+            'edit'   => Pages\EditDigitalProduct::route('/{record}/edit'),
         ];
     }
 }

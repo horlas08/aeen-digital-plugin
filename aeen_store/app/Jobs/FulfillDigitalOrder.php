@@ -35,8 +35,9 @@ class FulfillDigitalOrder implements ShouldQueue
         // Reload fresh from DB to avoid stale state from the observer
         $this->order = $this->order->fresh(['ordersItems.product', 'user', 'account']);
 
-        // Only fulfill if paid and not already completed or failed
-        if (!$this->order->is_payed || in_array($this->order->status, ['completed', 'failed'])) {
+        // Only fulfill if paid and not already completed
+        // NOTE: 'failed' is intentionally allowed so manual retries and queue retries work correctly
+        if (!$this->order->is_payed || $this->order->status === 'completed') {
             Log::info("Order #{$this->order->id} is not eligible for fulfillment. (Paid: {$this->order->is_payed}, Status: {$this->order->status})");
             return;
         }
