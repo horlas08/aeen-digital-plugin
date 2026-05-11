@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use TomatoPHP\FilamentEcommerce\Models\Product;
+use App\Models\Product;
 use TomatoPHP\FilamentCms\Models\Category;
 use Illuminate\Http\Request;
 
@@ -15,6 +15,12 @@ class ProductController extends Controller
 
         if ($request->search) {
             $query->where('name', 'like', '%' . $request->search . '%');
+
+            // Record Search History
+            \TomatoPHP\FilamentEcommerce\Models\Search::updateOrCreate(
+                ['search' => $request->search],
+                ['count' => \DB::raw('count + 1')]
+            );
         }
 
         if ($request->category_id) {

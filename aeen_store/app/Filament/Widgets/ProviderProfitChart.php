@@ -5,53 +5,69 @@ namespace App\Filament\Widgets;
 use Filament\Widgets\ChartWidget;
 use TomatoPHP\FilamentEcommerce\Models\OrderMeta;
 use TomatoPHP\FilamentEcommerce\Models\Order;
-use Illuminate\Support\Facades\DB;
 
 class ProviderProfitChart extends ChartWidget
 {
-    protected static ?string $heading = 'Profit by Provider';
+    protected static ?string $heading = 'Revenue by Domain';
     protected static ?int $sort = 3;
+    protected static ?string $pollingInterval = null;
 
     protected function getData(): array
     {
-        // Get successful artifacts which contain the provider and cost
-        $artifacts = OrderMeta::where('key', 'like', 'fulfillment_artifact_%')->get();
-        
-        $providerProfits = [];
+        try {
+            $artifacts = OrderMeta::where('key', 'like', 'fulfillment_artifact_%')
+                ->with('order')
+                ->get();
 
-        foreach ($artifacts as $meta) {
-            $data = json_decode($meta->value, true);
-            $provider = $data['provider'] ?? 'Unknown';
-            
-            // Extract the order ID from the key (fulfillment_artifact_{order_id}_{product_id})
-            preg_match('/fulfillment_artifact_(\d+)_/', $meta->key, $matches);
-            if (!isset($matches[1])) continue;
-            
-            $orderId = $matches[1];
-            $order = Order::find($orderId);
-            
-            if (!$order) continue;
+            $domainRevenue = [];
 
-            // In a real scenario, you'd calculate profit = revenue - cost.
-            // For now, we'll assume a fixed profit margin or just show the revenue per provider if cost isn't tracked.
-            // Let's assume the provider charges 80% of our selling price as cost, so profit is 20%.
-            $profit = $order->total * 0.20;
+            foreach ($artifacts as $meta) {
+                $data   = json_decode($meta->value, true);
+                $domain = $data['domain'] ?? 'unknown';
 
-            if (!isset($providerProfits[$provider])) {
-                $providerProfits[$provider] = 0;
+                // Use the order total as revenue — one artifact per order item unit
+                $order = $meta->order;
+                if (!$order) {
+                    continue;
+                }
+
+                // Divide order total by number of artifacts for that order to avoid double-counting
+                $artifactCount = OrderMeta::where('order_id', $order->id)
+                    ->where('key', 'like', 'fulfillment_artifact_%')
+                    ->count();
+
+                $share = $artifactCount > 0 ? $order->total / $artifactCount : 0;
+
+                $domainRevenue[$domain] = ($domainRevenue[$domain] ?? 0) + $share;
             }
-            $providerProfits[$provider] += $profit;
+
+            arsort($domainRevenue);
+
+            $labels = array_map(
+                fn ($d) => ucfirst(str_replace('_', ' ', $d)),
+                array_keys($domainRevenue)
+            );
+            $data = array_map(fn ($v) => round($v, 2), array_values($domainRevenue));
+
+        } catch (\Throwable $e) {
+            $labels = ['No data'];
+            $data   = [0];
         }
 
-        $labels = array_keys($providerProfits);
-        $data = array_values($providerProfits);
+        if (empty($labels)) {
+            $labels = ['No data yet'];
+            $data   = [0];
+        }
 
         return [
             'datasets' => [
                 [
-                    'label' => 'Estimated Profit ($)',
-                    'data' => $data,
-                    'backgroundColor' => ['#0d9488', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'],
+                    'label'           => 'Revenue ($)',
+                    'data'            => $data,
+                    'backgroundColor' => [
+                        '#0d9488', '#3b82f6', '#f59e0b',
+                        '#ef4444', '#8b5cf6', '#22c55e',
+                    ],
                 ],
             ],
             'labels' => $labels,

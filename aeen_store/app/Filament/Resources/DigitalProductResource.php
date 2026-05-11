@@ -398,6 +398,39 @@ class DigitalProductResource extends Resource
                         $replica->sku = 'DIG-' . strtoupper(Str::random(8));
                         $replica->slug = $replica->slug . '-copy';
                     }),
+                Tables\Actions\Action::make('generate_codes')
+                    ->label('Generate Codes')
+                    ->icon('heroicon-o-key')
+                    ->color('warning')
+                    ->form([
+                        Forms\Components\TextInput::make('quantity')
+                            ->label('Quantity')
+                            ->numeric()
+                            ->default(10)
+                            ->required(),
+                        Forms\Components\Select::make('type')
+                            ->label('Code Type')
+                            ->options([
+                                'alphanumeric' => 'Alphanumeric (A1B2)',
+                                'numeric'      => 'Numeric (1234)',
+                                'alphabetic'   => 'Alphabetic (ABCD)',
+                            ])
+                            ->default('alphanumeric'),
+                        Forms\Components\TextInput::make('prefix')
+                            ->label('Prefix'),
+                    ])
+                    ->action(function (Product $record, array $data) {
+                        $record->generateCodes($data['quantity'], [
+                            'type' => $data['type'],
+                            'prefix' => $data['prefix'],
+                        ]);
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Codes Generated')
+                            ->body("Successfully generated {$data['quantity']} codes.")
+                            ->success()
+                            ->send();
+                    }),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])

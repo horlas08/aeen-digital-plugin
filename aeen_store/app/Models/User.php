@@ -8,14 +8,23 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
+
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->is_active;
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -100,6 +109,24 @@ class User extends Authenticatable
             if (isset($syncFields['password'])) $update['password'] = $user->password;
 
             \DB::table('accounts')->where('id', $user->id)->update($update);
+        });
+
+        static::deleted(function ($user) {
+            \DB::table('accounts')->where('id', $user->id)->delete();
+        });
+
+        static::restored(function ($user) {
+            \DB::table('accounts')->updateOrInsert(
+                ['id' => $user->id],
+                [
+                    'name' => $user->name,
+                    'username' => $user->email,
+                    'email' => $user->email,
+                    'password' => $user->password,
+                    'is_active' => 1,
+                    'updated_at' => now(),
+                ]
+            );
         });
     }
 

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
 use TomatoPHP\FilamentEcommerce\Models\Product as VendorProduct;
 
 class Product extends VendorProduct
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'team_id',
         'company_id',

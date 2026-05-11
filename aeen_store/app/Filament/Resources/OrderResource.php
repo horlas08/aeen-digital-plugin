@@ -17,8 +17,10 @@ use Filament\Infolists\Components\RepeatableEntry;
 use App\Services\GiftCardService;
 use Filament\Forms\Components\TextInput;
 use App\Filament\Resources\OrderResource\Pages;
-use TomatoPHP\FilamentEcommerce\Models\Order;
+use App\Models\Order;
 use TomatoPHP\FilamentTypes\Models\Type;
+use TomatoPHP\FilamentInvoices\Models\Invoice;
+use TomatoPHP\FilamentPayments\Models\Payment;
 
 class OrderResource extends VendorOrderResource
 {
@@ -253,6 +255,34 @@ class OrderResource extends VendorOrderResource
                             $user = $record->user;
                             $user->withdraw($record->total, "Payment for Order #{$record->id}");
 
+                            // Create Payment Transaction
+                            Payment::create([
+                                'model_id' => $user->id,
+                                'model_type' => get_class($user),
+                                'amount' => $record->total,
+                                'final_amount' => $record->total,
+                                'status' => 'success',
+                                'method_name' => 'Wallet',
+                                'method_code' => 'wallet',
+                                'method_currency' => 'USD',
+                                'trx' => 'WAL-' . strtoupper(\Illuminate\Support\Str::random(12)),
+                            ]);
+
+                            // Create/Update Invoice
+                            $invoice = Invoice::updateOrCreate(
+                                ['model_id' => $record->id, 'model_type' => get_class($record)],
+                                [
+                                    'account_id' => $record->account_id,
+                                    'uuid' => 'INV-' . $record->uuid,
+                                    'total' => $record->total,
+                                    'vat' => $record->vat,
+                                    'discount' => $record->discount,
+                                    'status' => 'paid',
+                                    'is_payed' => true,
+                                    'payment_method' => 'wallet',
+                                ]
+                            );
+
                             $record->update([
                                 'is_payed'       => true,
                                 'payment_method' => 'wallet',
@@ -295,6 +325,34 @@ class OrderResource extends VendorOrderResource
                             if ($giftCard->balance <= 0) {
                                 $giftCard->update(['is_activated' => false]);
                             }
+
+                            // Create Payment Transaction
+                            Payment::create([
+                                'model_id' => $record->user_id ?: $record->account_id,
+                                'model_type' => $record->user_id ? \App\Models\User::class : \App\Models\Account::class,
+                                'amount' => $record->total,
+                                'final_amount' => $record->total,
+                                'status' => 'success',
+                                'method_name' => 'Gift Card',
+                                'method_code' => 'gift_card',
+                                'method_currency' => 'USD',
+                                'trx' => 'GFT-' . strtoupper(\Illuminate\Support\Str::random(12)),
+                            ]);
+
+                            // Create/Update Invoice
+                            $invoice = Invoice::updateOrCreate(
+                                ['model_id' => $record->id, 'model_type' => get_class($record)],
+                                [
+                                    'account_id' => $record->account_id,
+                                    'uuid' => 'INV-' . $record->uuid,
+                                    'total' => $record->total,
+                                    'vat' => $record->vat,
+                                    'discount' => $record->discount,
+                                    'status' => 'paid',
+                                    'is_payed' => true,
+                                    'payment_method' => 'gift_card',
+                                ]
+                            );
 
                             $record->update([
                                 'is_payed'       => true,

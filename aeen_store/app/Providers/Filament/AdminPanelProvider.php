@@ -65,7 +65,9 @@ class AdminPanelProvider extends PanelProvider
                     ->useCoupon(true)
                     ->useGiftCard(true)
                     ->useReferralCode(true)
-                    ->useWidgets(true)
+                    ->useWidgets(false)        // Disabled — vendor widgets use EcommerceState
+                                               // which triggers generateDataChecksum crashes.
+                                               // Our custom widgets in app/Filament/Widgets/ replace them.
                     ->useSettings(true)
                     ->useOrderSettings(true)
                     ->showOrderAccount(true),
